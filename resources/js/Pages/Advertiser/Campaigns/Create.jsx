@@ -2,7 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useForm, Link, Head } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 
-export default function Create({ auth, trialAvailable = false, canEnterReferralCode = false }) {
+export default function Create({ auth, trialAvailable = false, canEnterReferralCode = false, isApproved = false }) {
     const [previews, setPreviews] = useState([]);
 
     const { data, setData, post, errors, processing } = useForm({
@@ -132,8 +132,22 @@ export default function Create({ auth, trialAvailable = false, canEnterReferralC
                     </div>
                 </div>
 
+                {/* Unapproved advertisers can't post — the server rejects it too */}
+                {!isApproved && (
+                    <div className="mb-8 rounded-[2.5rem] bg-amber-50 border-2 border-amber-200 p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
+                        <div className="text-5xl leading-none">⏳</div>
+                        <div className="flex-1 text-center sm:text-left">
+                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-600 mb-1">Approval Pending</p>
+                            <h2 className="text-xl font-black tracking-tight text-gray-900">Your advertiser account is awaiting approval</h2>
+                            <p className="text-xs text-gray-600 font-medium mt-1">
+                                {errors.approval || "You can post campaigns once an admin approves your account. We'll notify you as soon as it's approved."}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 {/* Free trial announcement — impossible to miss, no toggling required to discover it */}
-                {trialAvailable && !data.is_trial && (
+                {isApproved && trialAvailable && !data.is_trial && (
                     <div className="mb-8 rounded-[2.5rem] bg-gradient-to-r from-brand-600 to-brand-700 p-6 sm:p-8 text-white shadow-2xl shadow-brand-600/30 flex flex-col sm:flex-row items-center gap-6">
                         <div className="text-5xl leading-none">🎁</div>
                         <div className="flex-1 text-center sm:text-left">
@@ -365,7 +379,7 @@ export default function Create({ auth, trialAvailable = false, canEnterReferralC
                                 <h3 className="text-xs font-black text-brand-500 uppercase tracking-[0.2em]">
                                     {data.is_trial ? 'Trial Campaign' : 'Budget Summary'}
                                 </h3>
-                                {trialAvailable && (
+                                {isApproved && trialAvailable && (
                                     <button
                                         type="button"
                                         onClick={toggleTrial}
@@ -405,10 +419,10 @@ export default function Create({ auth, trialAvailable = false, canEnterReferralC
                                     </div>
                                     <button
                                         type="submit"
-                                        disabled={processing}
-                                        className="w-full bg-brand-600 hover:bg-brand-700 py-5 rounded-2xl font-black uppercase text-xs tracking-widest transition-all transform active:scale-95 disabled:opacity-50 shadow-xl shadow-brand-900/20"
+                                        disabled={processing || !isApproved}
+                                        className="w-full bg-brand-600 hover:bg-brand-700 py-5 rounded-2xl font-black uppercase text-xs tracking-widest transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-brand-900/20"
                                     >
-                                        {processing ? 'Processing...' : 'Launch Free Trial'}
+                                        {!isApproved ? 'Awaiting Approval' : processing ? 'Processing...' : 'Launch Free Trial'}
                                     </button>
                                 </div>
                             ) : (
@@ -454,10 +468,10 @@ export default function Create({ auth, trialAvailable = false, canEnterReferralC
 
                                     <button
                                         type="submit"
-                                        disabled={processing}
-                                        className="w-full bg-brand-600 hover:bg-brand-700 py-5 rounded-2xl font-black uppercase text-xs tracking-widest transition-all transform active:scale-95 disabled:opacity-50 shadow-xl shadow-brand-900/20"
+                                        disabled={processing || !isApproved}
+                                        className="w-full bg-brand-600 hover:bg-brand-700 py-5 rounded-2xl font-black uppercase text-xs tracking-widest transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-xl shadow-brand-900/20"
                                     >
-                                        {processing ? 'Processing...' : 'Launch Campaign'}
+                                        {!isApproved ? 'Awaiting Approval' : processing ? 'Processing...' : 'Launch Campaign'}
                                     </button>
                                 </div>
                             )}

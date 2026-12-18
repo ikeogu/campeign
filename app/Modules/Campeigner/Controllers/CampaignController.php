@@ -66,6 +66,7 @@ class CampaignController extends ApiController
             // advertiser has a referrer (from signup or an earlier campaign),
             // there's nothing left for a code to do, so hide the field.
             'canEnterReferralCode' => ! $user->referred_by,
+            'isApproved'           => $this->advertiserIsApproved($user),
         ]);
     }
 
@@ -74,6 +75,14 @@ class CampaignController extends ApiController
         /** @var User $user */
         $user = Auth::user();
         $isTrial = $request->boolean('is_trial');
+
+        // Checked before anything else so an unapproved advertiser's
+        // submission has no side effects (e.g. referral attribution below).
+        if (! $this->advertiserIsApproved($user)) {
+            return back()->withErrors([
+                'approval' => 'Your advertiser account is pending approval. You can post campaigns once an admin approves it.',
+            ])->withInput();
+        }
 
         if ($isTrial && $user->campaigns()->where('is_trial', true)->exists()) {
             return back()->withErrors(['is_trial' => 'You have already used your one free trial campaign.'])->withInput();
@@ -158,13 +167,6 @@ class CampaignController extends ApiController
             $validated['management_fee'] = round($validated['base_budget'] * $feeRate, 2);
             $validated['total_budget']   = $validated['base_budget'] + $validated['management_fee'];
         }
-
-        /*  abort_if(
-            $user->campaigner && ! $user->campaigner->is_approved,
-            403,
-            'Your campaigner account is pending approval.'
-        ); */
-
 
         DB::transaction(function () use ($validated, $user, $request, $isTrial) {
             $campaign = $user->campaigns()->create([
@@ -441,6 +443,13 @@ class CampaignController extends ApiController
 
         /** @var User $user */
         $user = Auth::user();
+
+        // Funding is what takes a campaign live, so an unapproved advertiser
+        // must not be able to fund (and thereby post) a campaign either.
+        if (! $this->advertiserIsApproved($user)) {
+            return back()->with('error', 'Your advertiser account is pending approval. You can fund and post campaigns once an admin approves it.');
+        }
+
         $wallet = $user->wallet;
 
         $amountInCents = (int) ($validated['amount'] * 100);
@@ -624,5 +633,14 @@ class CampaignController extends ApiController
         return redirect()
             ->route('campaigns.index')
             ->with('success', 'Campaign updated successfully.');
+    }
+
+    /**
+     * Only an admin-approved advertiser may post campaigns. A user with no
+     * campaigner profile at all (e.g. a promoter) is treated as unapproved.
+     */
+    private function advertiserIsApproved(User $user): bool
+    {
+        return (bool) $user->campaigner?->is_approved;
     }
 }
